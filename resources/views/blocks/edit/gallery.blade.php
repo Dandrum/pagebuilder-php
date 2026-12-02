@@ -58,19 +58,155 @@
     @error($base.'items')
         <span class="pb-error">{{ $message }}</span>
     @enderror
-    @error('pageBuilderGalleryUploads.'.$blockId)
-        <span class="pb-error">{{ $message }}</span>
-    @enderror
-    <div wire:loading.flex wire:target="pageBuilderGalleryUploads.{{ $blockId }}" class="pb-loading">{{ __('Uploading...') }}</div>
+    @php
+        $uploadName = 'pageBuilderGalleryUploads.'.$blockId;
+        $uploadOn = ($context['options']['upload'] ?? 'immediate') !== 'off';
+        $englishDefault = 'The '.$uploadName.' failed to upload.';
+        $transferFailed = __('The transfer failed. The files may be too large or the connection was interrupted. Please try again.');
+        $uploadMessages = collect((array) $errors->get($uploadName))
+            ->map(fn ($message) => $message === $englishDefault ? $transferFailed : $message)
+            ->when($errors->has($uploadName.'.*'), fn ($c) => $c->push($transferFailed))
+            ->unique()
+            ->values();
+        $maxMb = max(1, (int) floor(((int) config('pagebuilder.image.max_upload_kb', 10240)) / 1024));
+        $uploadConfig = [
+            'name' => $uploadName,
+            'batch' => 5,
+            'timeout' => 180000,
+            'maxBytes' => $maxMb * 1024 * 1024,
+            't' => [
+                'type' => __('Only JPG, PNG and WebP images are allowed.'),
+                'size' => __('The image may be at most :max MB.', ['max' => $maxMb]),
+                'full' => __('The gallery is full (at most :max images).', ['max' => $max]),
+                'failed' => $transferFailed,
+                'timeout' => __('The upload took too long and was cancelled.'),
+                'wait' => __('waiting'),
+                'up' => __('uploading'),
+                'done' => __('transferred'),
+                'error' => __('Error'),
+                'progress' => __('Images :from–:to of :total are being uploaded … :progress %'),
+            ],
+        ];
+    @endphp
 
-    <div class="pb-row pb-gallery-footer">
-        <button type="button" class="pb-button" wire:click="addPageBuilderGalleryItem('{{ $blockId }}')" @disabled($count >= $max)>{{ __('Add image') }}</button>
-        @if(($context['options']['upload'] ?? 'immediate') !== 'off')
-            <label class="pb-button pb-file-button" @if($count >= $max) aria-disabled="true" @endif>
-                {{ __('Upload several images') }}
-                <input type="file" accept="image/*" multiple wire:model="pageBuilderGalleryUploads.{{ $blockId }}" x-on:livewire-upload-finish="$el.value = ''" class="pb-file" @disabled($count >= $max) />
-            </label>
+    @foreach($uploadMessages as $message)
+        <span class="pb-error">{{ $message }}</span>
+    @endforeach
+
+    {{-- Files are sent in sequential batches (see x-data): one request with every file hits body/file-count limits and a failed Livewire upload would block the queue. --}}
+    <div
+        data-pb-gallery-upload="{{ $uploadName }}"
+        data-free="{{ max(0, $max - $count) }}"
+        class="pb-gallery-upload"
+        x-data="{
+            cfg: @js($uploadConfig),
+            rows: [],
+            busy: false,
+            progress: 0,
+            from: 0,
+            to: 0,
+            total: 0,
+            get label() {
+                return this.cfg.t.progress
+                    .replace(':from', this.from).replace(':to', this.to)
+                    .replace(':total', this.total).replace(':progress', Math.round(this.progress));
+            },
+            stateText(row) {
+                return row.state === 'error' && row.msg ? this.cfg.t.error + ': ' + row.msg : this.cfg.t[row.state];
+            },
+            async pick(event) {
+                const input = event.target;
+                const files = Array.from(input.files || []);
+                input.value = '';
+                if (this.busy || !files.length) return;
+                const types = ['image/jpeg', 'image/png', 'image/webp'];
+                const free = parseInt(this.$root.dataset.free, 10) || 0;
+                const rows = [];
+                const queue = [];
+                files.forEach((file) => {
+                    const row = { name: file.name, state: 'wait', msg: '' };
+                    const typeOk = types.includes(file.type) || /\.(jpe?g|png|webp)$/i.test(file.name);
+                    if (!typeOk) { row.state = 'error'; row.msg = this.cfg.t.type; }
+                    else if (file.size > this.cfg.maxBytes) { row.state = 'error'; row.msg = this.cfg.t.size; }
+                    else if (queue.length >= free) { row.state = 'error'; row.msg = this.cfg.t.full; }
+                    else { queue.push({ file, row }); }
+                    rows.push(row);
+                });
+                this.rows = rows;
+                if (!queue.length) return;
+                const batches = [];
+                for (let i = 0; i < queue.length; i += this.cfg.batch) batches.push(queue.slice(i, i + this.cfg.batch));
+                this.busy = true;
+                this.total = queue.length;
+                this.progress = 0;
+                for (let b = 0; b < batches.length; b++) {
+                    this.from = b * this.cfg.batch + 1;
+                    this.to = b * this.cfg.batch + batches[b].length;
+                    batches[b].forEach((entry) => { entry.row.state = 'up'; });
+                    await this.send(batches[b], b, batches.length);
+                }
+                this.busy = false;
+            },
+            send(batch, index, count) {
+                return new Promise((resolve) => {
+                    let settled = false;
+                    let timer = null;
+                    const end = (ok, msg) => {
+                        if (settled) return;
+                        settled = true;
+                        clearTimeout(timer);
+                        batch.forEach((entry) => {
+                            entry.row.state = ok ? 'done' : 'error';
+                            entry.row.msg = ok ? '' : (msg || this.cfg.t.failed);
+                        });
+                        this.progress = ((index + 1) / count) * 100;
+                        resolve(ok);
+                    };
+                    timer = setTimeout(() => {
+                        try { this.$wire.$cancelUpload(this.cfg.name); } catch (e) {}
+                        end(false, this.cfg.t.timeout);
+                    }, this.cfg.timeout);
+                    try {
+                        this.$wire.$uploadMultiple(
+                            this.cfg.name,
+                            batch.map((entry) => entry.file),
+                            () => end(true),
+                            () => end(false),
+                            (e) => { this.progress = ((index + (e.detail.progress / 100)) / count) * 100; },
+                            () => end(false)
+                        );
+                    } catch (e) {
+                        end(false);
+                    }
+                });
+            }
+        }"
+    >
+        <div class="pb-row pb-gallery-footer">
+            <button type="button" class="pb-button" wire:click="addPageBuilderGalleryItem('{{ $blockId }}')" @disabled($count >= $max)>{{ __('Add image') }}</button>
+            @if($uploadOn)
+                <label class="pb-button pb-file-button" @if($count >= $max) aria-disabled="true" @endif>
+                    {{ __('Upload several images') }}
+                    <input type="file" accept="image/jpeg,image/png,image/webp" multiple x-on:change="pick($event)" x-bind:disabled="busy" class="pb-file" />
+                </label>
+            @endif
+            <span class="pb-gallery-count">{{ __(':count of :max images', ['count' => $count, 'max' => $max]) }}</span>
+        </div>
+
+        @if($uploadOn)
+            <div x-show="busy" x-cloak class="pb-gallery-upload-status" role="status" aria-live="polite">
+                <progress class="pb-gallery-upload-progress" max="100" x-bind:value="progress"></progress>
+                <span class="pb-notice" x-text="label"></span>
+                <span class="pb-notice">{{ __('Please wait until all images are uploaded before saving.') }}</span>
+            </div>
+            <ul wire:ignore x-show="rows.length" x-cloak class="pb-gallery-upload-list">
+                <template x-for="(row, i) in rows" x-bind:key="i">
+                    <li class="pb-gallery-upload-row" x-bind:data-state="row.state">
+                        <span class="pb-gallery-upload-name" x-text="row.name"></span>
+                        <span class="pb-gallery-upload-state" x-bind:class="row.state === 'error' ? 'pb-error' : 'pb-notice'" x-text="stateText(row)"></span>
+                    </li>
+                </template>
+            </ul>
         @endif
-        <span class="pb-gallery-count">{{ __(':count of :max images', ['count' => $count, 'max' => $max]) }}</span>
     </div>
 </div>

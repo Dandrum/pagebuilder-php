@@ -834,3 +834,44 @@
     text-decoration: underline;
     cursor: pointer;
 }
+
+.pb-gallery-upload {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.pb-gallery-upload-status {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.pb-gallery-upload-progress {
+    width: 100%;
+}
+
+.pb-gallery-upload-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.8125rem;
+}
+
+.pb-gallery-upload-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+}
+
+.pb-gallery-upload-name {
+    overflow-wrap: anywhere;
+}
+
+.pagebuilder [x-cloak] {
+    display: none !important;
+}

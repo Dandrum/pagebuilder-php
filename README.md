@@ -127,6 +127,7 @@ redeclaring them on `.pagebuilder` (editor) or `.pb-content` (output):
 | `image.upload_required` | `['alt']` | Subset of `alt`, `caption`, `credit` required with a new upload |
 | `image.render_view` | `null` | View used by `<x-pagebuilder::render>` for image blocks and the image side of image + text blocks (receives `data`, `block`, `media`) |
 | `image.notice` | `null` | Text shown when neither picker nor upload is available |
+| `image.max_upload_kb` | `10240` | Largest accepted image file in KB (server rule, gallery client pre-check, messages) |
 | `gallery.max_images` | `30` | Maximum images per gallery (validation, normalization, the editor's add button) |
 | `gallery.render_view` | `null` | View used instead of the plain list; receives `images` (resolved: `id`, `media`, `url`, `alt`, `caption`, `credit`), `slideshow`, `block`, `data` |
 
@@ -250,3 +251,19 @@ Normalizing drops empty items, keeps/renews item ids, truncates to the maximum a
 `PageBuilderDocument::mediaIds()` includes the items' `media_id`. The renderer resolves the items (missing media are skipped) and
 either includes `gallery.render_view` or prints a JS-free `<div class="pb-block pb-block--gallery"><ul class="pb-gallery">` of figures
 (`--pb-gallery-gap`). The slideshow/lightbox behaviour is the host's job (hook view).
+
+**Upload in batches.** The "Upload several images" input does not use `wire:model`: it sends the files client-side in
+sequential batches of 5 through `$wire.$uploadMultiple()` (one request with every file would hit body-size and
+`max_file_uploads` limits, and a failed Livewire upload would block the upload queue of the block). The Alpine logic is inline in
+`blocks/edit/gallery.blade.php`, so the host needs no JS registration or build change (Alpine itself, as shipped by Livewire, is
+required). Per file it shows a status ("waiting / uploading / transferred / Error"), plus an overall progress line. Files that are not
+JPG/PNG/WebP, larger than `image.max_upload_kb` or beyond the free slots are rejected before sending, each with a message. A per-batch
+watchdog (180 s) cancels a hanging batch with `$wire.$cancelUpload()`; a failed batch never stops the later ones. The input is disabled
+while busy; saving during an upload keeps only the batches already transferred. The server hook `updatedPageBuilderGalleryUploads()`
+is unchanged (limit, per-file validation). A failed transfer shows the package message "The transfer failed. …" (de + en) instead of
+Livewire's English text. Pending previews use `loading="lazy" decoding="async"`.
+
+**Host messages for per-file validation.** `updatedPageBuilderUploads()` validates with `pageBuilderMessages()` merged with the
+host's optional `pageBuilderUploadMessages(): array` (not declared by the trait, so a host trait can define it without `insteadof`),
+e.g. `return $this->mediaFileMessages('pageBuilderUploads.*');`. The file rules follow `image.max_upload_kb` (default 10240) and
+`pageBuilderUploadRules()`.

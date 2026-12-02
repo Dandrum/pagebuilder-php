@@ -79,5 +79,16 @@
     ":count of :max images": ":count von :max Bildern",
     "A gallery may contain at most :max images.": "Eine Galerie darf höchstens :max Bilder enthalten.",
     "Apply to all": "Übernehmen für alle",
-    "Upload several images": "Mehrere Bilder hochladen"
+    "Upload several images": "Mehrere Bilder hochladen",
+    "Only JPG, PNG and WebP images are allowed.": "Nur JPG-, PNG- und WebP-Bilder sind erlaubt.",
+    "The image may be at most :max MB.": "Das Bild darf höchstens :max MB groß sein.",
+    "The gallery is full (at most :max images).": "Die Galerie ist voll (höchstens :max Bilder).",
+    "The transfer failed. The files may be too large or the connection was interrupted. Please try again.": "Die Übertragung ist fehlgeschlagen. Die Dateien waren vielleicht zu groß oder die Verbindung wurde unterbrochen. Bitte erneut versuchen.",
+    "The upload took too long and was cancelled.": "Der Upload hat zu lange gedauert und wurde abgebrochen.",
+    "waiting": "wartet",
+    "uploading": "wird hochgeladen",
+    "transferred": "übertragen",
+    "Error": "Fehler",
+    "Images :from–:to of :total are being uploaded … :progress %": "Bilder :from–:to von :total werden hochgeladen … :progress %",
+    "Please wait until all images are uploaded before saving.": "Bitte warten, bis alle Bilder hochgeladen sind, dann speichern."
 }

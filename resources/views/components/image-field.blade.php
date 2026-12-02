@@ -31,7 +31,7 @@
         {{-- A new file is waiting for the save (deferred upload). --}}
         <div class="pb-preview-frame">
             @if(filled($pending['previewUrl'] ?? null))
-                <img src="{{ $pending['previewUrl'] }}" alt="" class="pb-preview" />
+                <img src="{{ $pending['previewUrl'] }}" alt="" class="pb-preview" loading="lazy" decoding="async" />
             @else
                 <span class="pb-processing">{!! $imageIcon !!}</span>
             @endif

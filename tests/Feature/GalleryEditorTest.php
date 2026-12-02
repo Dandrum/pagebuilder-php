@@ -28,6 +28,7 @@ final class GalleryEditorTest extends TestCase
         parent::setUp();
 
         EditorHost::$stored = [];
+        EditorHost::$uploadMessages = [];
         ArrayMediaResolver::reset();
         view()->share('errors', new ViewErrorBag);
     }
@@ -618,5 +619,120 @@ final class GalleryEditorTest extends TestCase
         $this->assertMatchesRegularExpression('/<button[^>]*addPageBuilderGalleryItem[^>]*disabled/', $htmlFull);
         $this->assertDoesNotMatchRegularExpression('/<button[^>]*addPageBuilderGalleryItem[^>]*disabled/', $htmlEmpty);
         $this->assertStringContainsString('This gallery has no images yet.', $htmlEmpty);
+    }
+
+    /**
+     * @param  array<string, mixed>  $contextOverrides
+     */
+    private function renderUploadEditor(array $contextOverrides = [], ?MessageBag $errors = null): string
+    {
+        view()->share('errors', (new ViewErrorBag)->put('default', $errors ?? new MessageBag));
+
+        $block = ['id' => self::G, 'type' => 'gallery', 'data' => ['slideshow' => false, 'items' => [['id' => self::I1, 'media_id' => null]]]];
+
+        return Blade::render('<x-pagebuilder::editor :blocks="[$block]" :block-types="[]" :context="$context" />', [
+            'block' => $block,
+            'context' => array_replace([
+                'options' => ['source' => 'media', 'picker' => true, 'upload' => 'deferred', 'upload_required' => ['alt']],
+                'previews' => [],
+                'uploads' => [self::I1 => ['previewUrl' => 'https://example.test/a.jpg', 'name' => 'a.jpg']],
+                'galleryMax' => 30,
+            ], $contextOverrides),
+        ]);
+    }
+
+    public function test_31_files_keep_30_and_report_the_limit_in_german(): void
+    {
+        app()->setLocale('de');
+        $this->useMediaSource();
+
+        $files = [];
+        for ($i = 0; $i < 31; $i++) {
+            $files[] = UploadedFile::fake()->image("bild-{$i}.jpg");
+        }
+
+        $component = Livewire::test(EditorHost::class, $this->host([]))
+            ->set('pageBuilderGalleryUploads.'.self::G, $files);
+
+        $this->assertCount(30, $this->itemIds($component));
+        $this->assertCount(30, $component->get('pageBuilderUploads'));
+        $this->assertContains(
+            'Eine Galerie darf höchstens 30 Bilder enthalten.',
+            $component->errors()->get('pageBuilderGalleryUploads.'.self::G),
+        );
+    }
+
+    public function test_a_wrong_format_and_a_too_large_file_are_dropped_per_file_with_a_message(): void
+    {
+        app()->setLocale('de');
+        $this->useMediaSource();
+
+        $component = Livewire::test(EditorHost::class, $this->host([]))
+            ->set('pageBuilderGalleryUploads.'.self::G, [
+                UploadedFile::fake()->image('ok.jpg'),
+                UploadedFile::fake()->create('plan.pdf', 10, 'application/pdf'),
+                UploadedFile::fake()->image('riesig.jpg')->size(11000),
+            ]);
+
+        $messages = $component->errors()->get('pageBuilderGalleryUploads.'.self::G);
+
+        $this->assertCount(1, $this->itemIds($component));
+        $this->assertContains('plan.pdf: Nur JPG-, PNG- und WebP-Bilder sind erlaubt.', $messages);
+        $this->assertContains('riesig.jpg: Das Bild darf höchstens 10 MB groß sein.', $messages);
+    }
+
+    public function test_host_messages_reach_the_per_file_validation(): void
+    {
+        $this->useMediaSource();
+        EditorHost::$uploadMessages = ['pageBuilderUploads.*.image' => 'Eigene Hostmeldung'];
+
+        $component = Livewire::test(EditorHost::class, $this->host([]))
+            ->set('pageBuilderGalleryUploads.'.self::G, [UploadedFile::fake()->create('plan.pdf', 10, 'application/pdf')]);
+
+        $this->assertContains('plan.pdf: Eigene Hostmeldung', $component->errors()->get('pageBuilderGalleryUploads.'.self::G));
+    }
+
+    public function test_a_failed_transfer_shows_a_german_message_instead_of_the_english_livewire_text(): void
+    {
+        app()->setLocale('de');
+        $name = 'pageBuilderGalleryUploads.'.self::G;
+
+        foreach ([$name => 'The '.$name.' failed to upload.', $name.'.0' => 'The '.$name.'.0 failed to upload.'] as $key => $english) {
+            $html = $this->renderUploadEditor([], new MessageBag([$key => [$english]]));
+
+            $this->assertStringContainsString('Die Übertragung ist fehlgeschlagen.', $html);
+            $this->assertStringNotContainsString('failed to upload', $html);
+        }
+    }
+
+    public function test_the_multi_upload_input_sends_files_in_batches_with_a_status_list(): void
+    {
+        $html = $this->renderUploadEditor();
+
+        $this->assertStringContainsString('data-pb-gallery-upload="pageBuilderGalleryUploads.'.self::G.'"', $html);
+        $this->assertStringContainsString('data-free="29"', $html);
+        $this->assertStringContainsString('$uploadMultiple', $html);
+        $this->assertStringContainsString('$cancelUpload', $html);
+        $this->assertStringContainsString('x-on:change="pick($event)"', $html);
+        $this->assertStringContainsString('x-bind:disabled="busy"', $html);
+        $this->assertStringContainsString('accept="image/jpeg,image/png,image/webp"', $html);
+        $this->assertStringContainsString('pb-gallery-upload-list', $html);
+        $this->assertStringNotContainsString('wire:model="pageBuilderGalleryUploads', $html);
+        $this->assertStringNotContainsString('wire:target="pageBuilderGalleryUploads', $html);
+    }
+
+    public function test_pending_previews_load_lazily(): void
+    {
+        $html = $this->renderUploadEditor();
+
+        $this->assertMatchesRegularExpression('/<img[^>]*a\.jpg[^>]*loading="lazy"[^>]*decoding="async"/', $html);
+    }
+
+    public function test_the_multi_upload_input_is_absent_when_uploads_are_off(): void
+    {
+        $html = $this->renderUploadEditor(['options' => ['source' => 'media', 'picker' => true, 'upload' => 'off', 'upload_required' => ['alt']]]);
+
+        $this->assertStringNotContainsString('x-on:change="pick($event)"', $html);
+        $this->assertStringNotContainsString('pb-gallery-upload-list', $html);
     }
 }
