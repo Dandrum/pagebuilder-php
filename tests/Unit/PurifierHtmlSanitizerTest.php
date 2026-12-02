@@ -28,7 +28,6 @@ final class PurifierHtmlSanitizerTest extends TestCase
             'div' => ['<div>a</div>'],
             'br' => ['<div>a<br>b</div>'],
             'umlauts' => ['<p>Größe ÄÖÜ äöü ß</p>'],
-            'h1' => ['<h1>a</h1>'],
             'h2' => ['<h2>a</h2>'],
             'h3' => ['<h3>a</h3>'],
             'h4' => ['<h4>a</h4>'],
@@ -43,6 +42,28 @@ final class PurifierHtmlSanitizerTest extends TestCase
     public function test_allowed_markup_survives(string $html): void
     {
         $this->assertSame($html, $this->sanitizer()->sanitize($html));
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function h1Variants(): array
+    {
+        return [
+            'plain' => ['<h1>a</h1>', '<h2>a</h2>'],
+            'uppercase' => ['<H1>a</H1>', '<h2>a</h2>'],
+            'with formatting' => ['<h1><strong>a</strong></h1>', '<h2><strong>a</strong></h2>'],
+            'next to h2' => ['<h1>a</h1><h2>b</h2>', '<h2>a</h2><h2>b</h2>'],
+        ];
+    }
+
+    #[DataProvider('h1Variants')]
+    public function test_h1_becomes_h2_and_stays_stable(string $html, string $expected): void
+    {
+        $once = $this->sanitizer()->sanitize($html);
+
+        $this->assertSame($expected, $once);
+        $this->assertSame($once, $this->sanitizer()->sanitize($once));
     }
 
     public function test_links_keep_href_and_get_nofollow(): void

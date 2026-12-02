@@ -6,6 +6,7 @@ namespace Dandrum\PageBuilder\Providers;
 
 use Dandrum\PageBuilder\Contracts\HtmlSanitizer;
 use Dandrum\PageBuilder\Contracts\ImageMediaResolver;
+use Dandrum\PageBuilder\Contracts\InternalHostResolver;
 use Dandrum\PageBuilder\Support\BlockRegistry;
 use Dandrum\PageBuilder\Support\PurifierHtmlSanitizer;
 use Illuminate\Support\Facades\Blade;
@@ -33,6 +34,12 @@ final class PageBuilderServiceProvider extends ServiceProvider
 
         if (is_string($resolver) && $resolver !== '') {
             $this->app->singleton(ImageMediaResolver::class, $resolver);
+        }
+
+        $hostResolver = config('pagebuilder.links.internal_hosts');
+
+        if (is_string($hostResolver) && $hostResolver !== '') {
+            $this->app->singleton(InternalHostResolver::class, $hostResolver);
         }
     }
 

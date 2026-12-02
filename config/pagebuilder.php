@@ -44,12 +44,25 @@ return [
      * document is normalized (see PageBuilderDocument::normalized()).
      */
     'sanitizer' => [
-        // HTMLPurifier "HTML.Allowed" syntax. Trix emits <div>, <h1>-<h6> (see rich-text.blade.php) and <blockquote>; migrated content may use <p>.
-        'allowed' => 'p,div,br,strong,em,a[href],ul,ol,li,h1,h2,h3,h4,h5,h6,blockquote',
+        // HTMLPurifier "HTML.Allowed" syntax. Trix emits <div>, <h2>-<h6> (see rich-text.blade.php) and <blockquote>; migrated content may use <p>.
+        // No <h1> (reserved for the page title): a stored or pasted <h1> is turned into <h2> before purifying (ContentHtml::demoteH1()).
+        'allowed' => 'p,div,br,strong,em,a[href],ul,ol,li,h2,h3,h4,h5,h6,blockquote',
         'schemes' => ['http', 'https', 'mailto'],
         'nofollow' => true,
         // null => storage_path('framework/cache/pagebuilder-purifier'); false => no definition cache.
         'cache_path' => null,
+    ],
+
+    /*
+     * Link attributes added when rendering (never stored). Absolute http(s) links to a host that is not
+     * `app.url`, the current request host or returned by `internal_hosts` get exactly these attributes
+     * (existing rel/target are replaced); own hosts, relative, `#` and `mailto:` links get none.
+     * Empty array = off. Example: ['rel' => 'noopener noreferrer', 'target' => '_blank'].
+     */
+    'links' => [
+        'external_attributes' => [],
+        // class-string<\Dandrum\PageBuilder\Contracts\InternalHostResolver> with extra own hosts (e.g. further domains).
+        'internal_hosts' => null,
     ],
 
     /*

@@ -362,6 +362,35 @@ final class HasPageBuilderTest extends TestCase
             ->assertHasNoErrors();
     }
 
+    public function test_an_alt_text_outside_upload_required_is_optional_but_keeps_its_max_length(): void
+    {
+        $this->useMediaSource(['upload_required' => ['caption', 'credit']]);
+
+        $upload = UploadedFile::fake()->image('a.jpg');
+
+        Livewire::test(EditorHost::class, [
+            'initial' => ['blocks' => [['id' => self::A, 'type' => 'image', 'data' => ['alt' => '', 'caption' => 'c', 'credit' => 'p']]]],
+        ])->set('pageBuilderUploads.'.self::A, $upload)
+            ->call('validateAll')
+            ->assertHasNoErrors();
+
+        Livewire::test(EditorHost::class, [
+            'initial' => ['blocks' => [['id' => self::A, 'type' => 'image', 'data' => ['alt' => str_repeat('a', 251), 'caption' => 'c', 'credit' => 'p']]]],
+        ])->set('pageBuilderUploads.'.self::A, UploadedFile::fake()->image('a.jpg'))
+            ->call('validateAll')
+            ->assertHasErrors(['pageBuilderBlocks.0.data.alt' => 'max']);
+
+        Livewire::test(EditorHost::class, [
+            'initial' => ['blocks' => [['id' => self::A, 'type' => 'image', 'data' => ['alt' => '', 'caption' => '', 'credit' => '']]]],
+        ])->set('pageBuilderUploads.'.self::A, UploadedFile::fake()->image('a.jpg'))
+            ->call('validateAll')
+            ->assertHasErrors([
+                'pageBuilderBlocks.0.data.caption' => 'required',
+                'pageBuilderBlocks.0.data.credit' => 'required',
+            ])
+            ->assertHasNoErrors(['pageBuilderBlocks.0.data.alt']);
+    }
+
     public function test_rules_fail_for_a_media_id_the_resolver_does_not_know(): void
     {
         $this->useMediaSource();

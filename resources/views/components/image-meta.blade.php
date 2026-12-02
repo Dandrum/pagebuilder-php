@@ -1,4 +1,4 @@
-@props(['prefix', 'fields' => ['alt', 'caption', 'credit'], 'required' => [], 'readonly' => [], 'placeholders' => [], 'applyAll' => null, 'applyable' => ['alt', 'caption', 'credit']])
+@props(['prefix', 'fields' => ['alt', 'caption', 'credit'], 'required' => [], 'readonly' => [], 'placeholders' => [], 'applyAll' => null, 'applyable' => ['alt', 'caption', 'credit'], 'hints' => []])
 
 {{-- Alt text, caption and photographer side by side (stacks in a narrow container). Read-only fields show a value instead of an input bound to the block.
     `applyAll` = ['block' => block id, 'item' => item id] (gallery items with siblings) adds an "Apply to all" button under the fields listed in `applyable`. --}}
@@ -27,6 +27,9 @@
                     />
                 @endif
             </label>
+            @if(! array_key_exists($field, $readonly) && ! in_array($field, $required, true) && isset($hints[$field]))
+                <span class="pb-notice">{{ $hints[$field] }}</span>
+            @endif
             @error($prefix.$field)
                 <span class="pb-error">{{ $message }}</span>
             @enderror

@@ -116,7 +116,7 @@
     @if($source === 'url')
         <x-pagebuilder::image-meta :prefix="$prefix" :fields="['alt', 'caption']" :required="['alt']" :apply-all="$applyAll" />
     @elseif($pending !== null)
-        <x-pagebuilder::image-meta :prefix="$prefix" :required="$required" :apply-all="$applyAll" />
+        <x-pagebuilder::image-meta :prefix="$prefix" :required="$required" :apply-all="$applyAll" :hints="in_array('alt', $required, true) ? [] : ['alt' => __('An alt text improves accessibility and search engines.')]" />
     @elseif($hasMedia)
         <x-pagebuilder::image-meta
             :prefix="$prefix"

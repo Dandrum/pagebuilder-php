@@ -497,6 +497,16 @@ final class GalleryEditorTest extends TestCase
             ->assertHasErrors(['pageBuilderBlocks.0.data.items.0.media_id']);
     }
 
+    public function test_a_gallery_item_without_alt_validates_when_alt_is_optional(): void
+    {
+        $this->useMediaSource(['upload_required' => ['caption', 'credit']]);
+
+        Livewire::test(EditorHost::class, $this->host([['id' => self::I1, 'media_id' => null, 'alt' => '', 'caption' => 'c', 'credit' => 'p']]))
+            ->set('pageBuilderUploads.'.self::I1, UploadedFile::fake()->image('a.jpg'))
+            ->call('validateAll')
+            ->assertHasNoErrors();
+    }
+
     public function test_more_images_than_the_maximum_are_rejected(): void
     {
         $this->useMediaSource();

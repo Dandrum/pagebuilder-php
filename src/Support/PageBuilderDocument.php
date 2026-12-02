@@ -117,6 +117,48 @@ final class PageBuilderDocument
     }
 
     /**
+     * True when the headings, in document order, jump down by more than one level (e.g. h2 -> h4).
+     * Levels come from `<h1>`-`<h6>` in `data.html` and from `data.level` of heading blocks; h1 counts
+     * as 2 because it renders as h2. `$startLevel` is the level the content starts below (1 = the page title,
+     * so the first heading may be h2, and a first heading deeper than `$startLevel + 1` counts as a skip).
+     */
+    public function skipsHeadingLevel(int $startLevel = 1): bool
+    {
+        $previous = $startLevel;
+
+        foreach ($this->blocks as $block) {
+            if (! is_array($block) || ! is_array($block['data'] ?? null)) {
+                continue;
+            }
+
+            $levels = [];
+
+            if (($block['type'] ?? null) === 'heading' && is_numeric($block['data']['level'] ?? null)) {
+                $levels[] = (int) $block['data']['level'];
+            }
+
+            if (is_string($block['data']['html'] ?? null)
+                && preg_match_all('~<h([1-6])\b~i', $block['data']['html'], $matches) > 0) {
+                foreach ($matches[1] as $level) {
+                    $levels[] = (int) $level;
+                }
+            }
+
+            foreach ($levels as $level) {
+                $level = max(2, min(6, $level));
+
+                if ($level > $previous + 1) {
+                    return true;
+                }
+
+                $previous = $level;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Plain text of all blocks, with a space between blocks so words don't merge.
      */
     public function plainText(): string

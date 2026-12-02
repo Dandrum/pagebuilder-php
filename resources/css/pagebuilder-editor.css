@@ -313,6 +313,15 @@
     font-size: 0.875rem;
 }
 
+.pb-notice--warning {
+    padding: var(--pb-space-2, 0.5rem) var(--pb-space-3, 0.75rem);
+    border: 1px solid var(--pb-color-border);
+    border-left: 4px solid var(--pb-color-accent);
+    border-radius: var(--pb-radius);
+    background: var(--pb-color-surface-muted);
+    color: var(--pb-color-text);
+}
+
 .pb-loading {
     display: none;
     color: var(--pb-color-muted);
