@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Dandrum\PageBuilder\Tests\Feature;
 
 use Dandrum\PageBuilder\Contracts\ImageMediaResolver;
+use Dandrum\PageBuilder\Contracts\InternalHostResolver;
+use Dandrum\PageBuilder\Tests\Fixtures\ArrayHostResolver;
 use Dandrum\PageBuilder\Support\PageBuilderDocument;
 use Dandrum\PageBuilder\Tests\Fixtures\ArrayMediaResolver;
 use Dandrum\PageBuilder\Tests\Fixtures\EditorHost;
@@ -278,7 +280,9 @@ final class RenderTest extends TestCase
         $this->assertStringContainsString('aria-label="Insert Paragraph at the start"', $editor);
         $this->assertStringContainsString('<trix-toolbar id="pb-'.$id.'-toolbar"', $editor);
         $this->assertStringNotContainsString('@entangle', $editor);
-        $this->assertStringContainsString('data-trix-attribute="heading1"', $editor);
+        $this->assertStringNotContainsString('data-trix-attribute="heading1"', $editor);
+        $this->assertStringContainsString('data-trix-attribute="heading2"', $editor);
+        $this->assertStringContainsString('data-trix-attribute="heading6"', $editor);
         $this->assertStringContainsString('pb-align-tools', $editor);
         $this->assertStringContainsString('aria-label="Align left"', $editor);
         $this->assertStringContainsString('aria-label="Align center"', $editor);
@@ -287,6 +291,46 @@ final class RenderTest extends TestCase
         $this->assertStringContainsString('swapHeading($event)', $editor);
         $this->assertStringNotContainsString('<select', $editor);
         $this->assertStringContainsString('textAlign: align()', $editor);
+    }
+
+    public function test_a_stored_h1_renders_as_h2_in_paragraph_and_image_text_blocks(): void
+    {
+        $html = $this->render(['blocks' => [
+            ['id' => '11111111-1111-4111-8111-111111111111', 'type' => 'paragraph', 'data' => ['html' => '<h1>Eins</h1><p>x</p>']],
+            ['id' => '22222222-2222-4222-8222-222222222222', 'type' => 'image_text', 'data' => ['html' => '<h1 class="a">Zwei</h1>', 'imageUrl' => '/i.jpg', 'alt' => 'a']],
+        ]]);
+
+        $this->assertStringNotContainsString('<h1', $html);
+        $this->assertStringContainsString('<h2>Eins</h2>', $html);
+        $this->assertStringContainsString('<h2 class="a">Zwei</h2>', $html);
+    }
+
+    public function test_links_stay_untouched_by_default(): void
+    {
+        $html = $this->render(['blocks' => [
+            ['id' => '11111111-1111-4111-8111-111111111111', 'type' => 'paragraph', 'data' => ['html' => '<p><a href="https://example.com" rel="nofollow">x</a></p>']],
+        ]]);
+
+        $this->assertStringContainsString('<a href="https://example.com" rel="nofollow">x</a>', $html);
+    }
+
+    public function test_configured_link_attributes_apply_to_external_links_only(): void
+    {
+        config()->set('app.url', 'https://meine.test');
+        config()->set('pagebuilder.links.external_attributes', ['rel' => 'noopener noreferrer', 'target' => '_blank']);
+        config()->set('pagebuilder.links.internal_hosts', ArrayHostResolver::class);
+        $this->app->singleton(InternalHostResolver::class, ArrayHostResolver::class);
+        ArrayHostResolver::$hosts = ['kempen.test'];
+
+        $html = $this->render(['blocks' => [
+            ['id' => '11111111-1111-4111-8111-111111111111', 'type' => 'paragraph', 'data' => ['html' => '<p><a href="https://example.com/a" rel="nofollow">e</a> <a href="https://www.meine.test/b" rel="nofollow">i</a> <a href="https://kempen.test/c">k</a> <a href="/d">r</a> <a href="mailto:a@b.de">m</a></p>']],
+        ]]);
+
+        $this->assertStringContainsString('<a href="https://example.com/a" rel="noopener noreferrer" target="_blank">e</a>', $html);
+        $this->assertStringContainsString('<a href="https://www.meine.test/b">i</a>', $html);
+        $this->assertStringContainsString('<a href="https://kempen.test/c">k</a>', $html);
+        $this->assertStringContainsString('<a href="/d">r</a>', $html);
+        $this->assertStringContainsString('<a href="mailto:a@b.de">m</a>', $html);
     }
 
     public function test_the_image_text_editor_has_the_alignment_buttons(): void

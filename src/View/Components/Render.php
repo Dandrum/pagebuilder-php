@@ -6,6 +6,7 @@ namespace Dandrum\PageBuilder\View\Components;
 
 use Dandrum\PageBuilder\Contracts\ImageMediaResolver;
 use Dandrum\PageBuilder\Support\BlockRegistry;
+use Dandrum\PageBuilder\Support\ContentHtml;
 use Dandrum\PageBuilder\Support\PageBuilderDocument;
 use Illuminate\Contracts\View\View;
 use Illuminate\View\Component;
@@ -26,7 +27,14 @@ final class Render extends Component
             ? PageBuilderDocument::fromArray(array_key_exists('blocks', $blocks) ? $blocks : ['blocks' => $blocks])
             : PageBuilderDocument::fromJson($blocks);
 
-        $this->blocks = $document->blocks;
+        // Display-time only (h1 -> h2, external link attributes); the stored document stays untouched.
+        $this->blocks = array_map(static function (mixed $block): mixed {
+            if (is_array($block) && is_array($block['data'] ?? null) && is_string($block['data']['html'] ?? null)) {
+                $block['data']['html'] = ContentHtml::forDisplay($block['data']['html']);
+            }
+
+            return $block;
+        }, $document->blocks);
     }
 
     public function render(): View

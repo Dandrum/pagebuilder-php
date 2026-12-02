@@ -218,4 +218,52 @@ final class PageBuilderDocumentTest extends TestCase
     {
         $this->assertSame('', (new PageBuilderDocument(1, []))->plainText());
     }
+
+    public function test_normalized_turns_h1_into_h2(): void
+    {
+         = (new PageBuilderDocument(1, [
+            ->block(self::A, 'paragraph', ['html' => '<h1>Titel</h1><p>x</p>']),
+        ]))->normalized();
+
+        ->assertStringContainsString('<h2>Titel</h2>', ->blocks[0]['data']['html']);
+        ->assertStringNotContainsString('<h1', ->blocks[0]['data']['html']);
+    }
+
+    /**
+     * @return array<string, array{0: list<array<string, mixed>>, 1: bool}>
+     */
+    public static function headingOutlines(): array
+    {
+        return [
+            'h2 then h3' => [[['type' => 'paragraph', 'data' => ['html' => '<h2>a</h2><p>x</p><h3>b</h3>']]], false],
+            'starts at h3' => [[['type' => 'paragraph', 'data' => ['html' => '<h3>a</h3>']]], true],
+            'h2 then h4' => [[['type' => 'paragraph', 'data' => ['html' => '<h2>a</h2><h4>b</h4>']]], true],
+            'h1 counts as h2' => [[['type' => 'paragraph', 'data' => ['html' => '<h1>a</h1><h3>b</h3>']]], false],
+            'across blocks' => [[
+                ['type' => 'paragraph', 'data' => ['html' => '<h2>a</h2>']],
+                ['type' => 'heading', 'data' => ['level' => 3, 'text' => 'b']],
+            ], false],
+            'heading block skips' => [[
+                ['type' => 'paragraph', 'data' => ['html' => '<h2>a</h2>']],
+                ['type' => 'heading', 'data' => ['level' => 4, 'text' => 'b']],
+            ], true],
+            'empty' => [[], false],
+            'no headings' => [[['type' => 'paragraph', 'data' => ['html' => '<p>x</p>']]], false],
+            'h4 h2 h3' => [[['type' => 'paragraph', 'data' => ['html' => '<h4>a</h4><h2>b</h2><h3>c</h3>']]], true],
+        ];
+    }
+
+    /**
+     * @param  list<array<string, mixed>>       */
+    #[DataProvider('headingOutlines')]
+    public function test_skips_heading_level(array , bool ): void
+    {
+         = [];
+
+        foreach ( as  => ) {
+            [] = ['id' => 'id-'.] + ;
+        }
+
+        ->assertSame(, (new PageBuilderDocument(1, ))->skipsHeadingLevel());
+    }
 }

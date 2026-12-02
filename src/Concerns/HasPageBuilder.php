@@ -713,8 +713,10 @@ trait HasPageBuilder
             if (isset($this->pageBuilderUploads[$slotId])) {
                 $rules["pageBuilderUploads.{$slotId}"] = array_merge(['required'], $this->pageBuilderUploadRules());
 
-                foreach ($required as $field) {
-                    $rules[$prefix.$field] = ['required', 'string', 'max:'.$maxima[$field]];
+                foreach (['alt', 'caption', 'credit'] as $field) {
+                    $rules[$prefix.$field] = in_array($field, $required, true)
+                        ? ['required', 'string', 'max:'.$maxima[$field]]
+                        : ['nullable', 'string', 'max:'.$maxima[$field]];
                 }
             } else {
                 $rules[$prefix.'media_id'] = array_merge(['required'], $this->pageBuilderMediaIdRules());

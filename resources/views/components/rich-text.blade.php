@@ -1,7 +1,7 @@
 @props(['blockId', 'label' => '', 'alignable' => false])
 
 {{--
-    One Trix editor with its own restricted toolbar: bold, italic, headings 1-6, link, bullet/number
+    One Trix editor with its own restricted toolbar: bold, italic, headings 2-6 (no H1, reserved for the page title; swapHeading still knows 1-6 to swap a legacy h1), link, bullet/number
     list and quote. Attachments are blocked. The editing area can be dragged taller (CSS resize).
     With `alignable` it follows the block's data.align (set by components/align-tools).
 
@@ -94,7 +94,7 @@
             </span>
             <span class="pb-tool-separator" aria-hidden="true"></span>
             <span class="trix-button-group trix-button-group--heading-tools" data-trix-button-group="heading-tools">
-                @foreach(range(1, 6) as $level)
+                @foreach(range(2, 6) as $level)
                     <button type="button" class="{{ $tool }} pb-tool--heading" data-trix-attribute="heading{{ $level }}" title="{{ __('Heading :n', ['n' => $level]) }}" aria-label="{{ __('Heading :n', ['n' => $level]) }}" tabindex="-1">H{{ $level }}</button>
                 @endforeach
             </span>

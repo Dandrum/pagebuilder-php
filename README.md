@@ -104,7 +104,7 @@ redeclaring them on `.pagebuilder` (editor) or `.pb-content` (output):
 | Selector | Variables |
 |---|---|
 | `.pagebuilder` | `--pb-color-text`, `--pb-color-muted`, `--pb-color-border`, `--pb-color-surface`, `--pb-color-surface-muted`, `--pb-color-accent`, `--pb-color-on-accent`, `--pb-color-danger`, `--pb-focus-ring`, `--pb-radius`, `--pb-space-1` ... `--pb-space-6`, `--pb-font` |
-| `.pb-content` | `--pb-content-font`, `--pb-content-color`, `--pb-content-measure`, `--pb-content-gap`, `--pb-link`, `--pb-caption-color`, `--pb-content-radius` |
+| `.pb-content` | `--pb-content-font`, `--pb-content-color`, `--pb-content-measure`, `--pb-content-gap`, `--pb-link`, `--pb-caption-color`, `--pb-content-radius`, `--pb-heading-font`, `--pb-heading-weight` (700), `--pb-h1-size` (2em), `--pb-h2-size` (1.6em), `--pb-h3-size` (1.3em), `--pb-h4-size` (1.15em), `--pb-h5-size` / `--pb-h6-size` (1em) |
 
 `php artisan vendor:publish --tag=pagebuilder-assets` copies the CSS files to
 `resources/css/vendor/pagebuilder` if you prefer a copy over importing from `vendor/`.
@@ -118,13 +118,15 @@ redeclaring them on `.pagebuilder` (editor) or `.pb-content` (output):
 | `max_html_length` | `20000` | Validation cap for one paragraph's HTML |
 | `max_quote_length` | `500` | Validation cap and storage truncation for a quote block's plain text |
 | `alignment` | `true` | `false`: no alignment buttons (left/center/right, paragraph and image + text), the renderer ignores `align` |
-| `sanitizer.allowed` | `p,div,br,strong,em,a[href],ul,ol,li,h1,h2,h3,h4,h5,h6,blockquote` | HTMLPurifier whitelist (headings and quotes come from the Trix toolbar) |
+| `sanitizer.allowed` | `p,div,br,strong,em,a[href],ul,ol,li,h2,h3,h4,h5,h6,blockquote` | HTMLPurifier whitelist (headings and quotes come from the Trix toolbar). No `h1` (reserved for the page title): a stored or pasted `<h1>` becomes `<h2>` when sanitizing and again when rendering |
 | `sanitizer.schemes` / `nofollow` / `cache_path` | `http,https,mailto` / `true` / `null` | URI schemes, `rel=nofollow`, definition cache (`false` = none) |
 | `image.source` | `url` | `url` stores `data.url` (`data.imageUrl` for image + text); `media` stores `data.media_id`. All `image.*` options apply to both image-bearing blocks |
 | `image.resolver` | `null` | `ImageMediaResolver` class, required for `media` |
 | `image.upload` | `immediate` | `immediate`, `deferred` (stored on save) or `off` |
 | `image.picker` | `false` | Show "Choose from library" |
-| `image.upload_required` | `['alt']` | Subset of `alt`, `caption`, `credit` required with a new upload |
+| `image.upload_required` | `['alt']` | Subset of `alt`, `caption`, `credit` required with a new upload. Fields not listed are optional (the max length still applies); an optional alt text shows a hint in the editor |
+| `links.external_attributes` | `[]` (off) | Attributes added at render time (never stored) to absolute http(s) links whose host is not own, e.g. `['rel' => 'noopener noreferrer', 'target' => '_blank']`. Existing `rel`/`target` are replaced; relative, `#` and `mailto:` links and links to own hosts get none |
+| `links.internal_hosts` | `null` | Class implementing `Dandrum\PageBuilder\Contracts\InternalHostResolver` (`hosts(): list<string>`) with further own hosts. Own hosts always include the host of `app.url` and of the current request; `www.`, ports and case are ignored |
 | `image.render_view` | `null` | View used by `<x-pagebuilder::render>` for image blocks and the image side of image + text blocks (receives `data`, `block`, `media`) |
 | `image.notice` | `null` | Text shown when neither picker nor upload is available |
 | `image.max_upload_kb` | `10240` | Largest accepted image file in KB (server rule, gallery client pre-check, messages) |
@@ -154,12 +156,14 @@ Override `pageBuilderImageOptions()` on the component to change these per compon
 
 ## Rich text (Trix) toolbar
 
-Paragraph and image + text blocks share one Trix toolbar: bold, italic, headings H1-H6, link, bullet and
+Paragraph and image + text blocks share one Trix toolbar: bold, italic, headings H2-H6 (no H1), link, bullet and
 numbered list, quote. Trix only knows `heading1` natively, so `components/rich-text.blade.php` registers
 `heading2`..`heading6` on `Trix.config.blockAttributes` from an Alpine `x-init` before the HTML is loaded
 (no JS file, no build step in the package - the host only loads Trix). Headings and quotes are stored as
-`<h1>`-`<h6>` and `<blockquote>`; keep them in `sanitizer.allowed` if you override that list, and the
-rendered `.pb-prose` styles them (`--pb-heading-font`, `--pb-quote-border`, `--pb-quote-color`).
+`<h2>`-`<h6>` and `<blockquote>`; keep them in `sanitizer.allowed` if you override that list, and the
+rendered `.pb-prose` styles them (`--pb-heading-font`, `--pb-heading-weight`, `--pb-h1-size` ... `--pb-h6-size`, `--pb-quote-border`, `--pb-quote-color`).
+
+The editor shows a non-blocking warning (`.pb-notice--warning`, live via Alpine on `$wire.pageBuilderBlocks`) when the headings skip a level (e.g. H2 then H4). Hosts can run the same check with `PageBuilderDocument::skipsHeadingLevel()`.
 
 **Resize and alignment.** The Trix area is `resize: vertical; overflow: auto` with
 `--pb-editor-min-height` (default `9rem`), so users drag it taller. Paragraph and image + text blocks

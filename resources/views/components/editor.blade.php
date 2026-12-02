@@ -12,6 +12,48 @@
 @endphp
 
 <div class="pagebuilder">
+    {{-- Live, non-blocking hint: the headings skip a level (mirrors PageBuilderDocument::skipsHeadingLevel()). The Trix HTML reaches
+        $wire.pageBuilderBlocks on every change (deferred $set), so this reacts while typing without a server round trip. --}}
+    <p
+        class="pb-notice pb-notice--warning"
+        role="status"
+        data-pb-heading-hint
+        style="display: none"
+        x-data="{
+            skips() {
+                let previous = 1;
+
+                for (const block of (this.$wire.pageBuilderBlocks || [])) {
+                    const data = (block && block.data) || {};
+                    const levels = [];
+
+                    if (block && block.type === 'heading' && Number.isFinite(Number(data.level))) {
+                        levels.push(Number(data.level));
+                    }
+
+                    if (typeof data.html === 'string') {
+                        for (const match of data.html.matchAll(/<h([1-6])\b/gi)) {
+                            levels.push(Number(match[1]));
+                        }
+                    }
+
+                    for (let level of levels) {
+                        level = Math.max(2, Math.min(6, level));
+
+                        if (level > previous + 1) {
+                            return true;
+                        }
+
+                        previous = level;
+                    }
+                }
+
+                return false;
+            },
+        }"
+        x-show="skips()"
+    >{{ __('Note: The headings skip a level (e.g. H2 → H4). Use them in order for screen readers and search engines.') }}</p>
+
     @include('pagebuilder::components.insert-row', ['blockTypes' => $blockTypes, 'afterBlockId' => '', 'first' => true, 'position' => 0])
 
     <div class="pb-list" wire:sort="sortPageBuilderBlock">
