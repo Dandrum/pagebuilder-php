@@ -67,6 +67,8 @@ return [
         'picker' => false,
         // Subset of alt|caption|credit that is required together with a new upload.
         'upload_required' => ['alt'],
+        // Largest accepted image file in kilobytes (server rule and the gallery's client-side pre-check).
+        'max_upload_kb' => 10240,
         // Blade view used by <x-pagebuilder::render> for image blocks and for the image side of image + text blocks (receives `data`, `block`, `media`).
         'render_view' => null,
         // Text shown when neither the picker nor an upload is available.

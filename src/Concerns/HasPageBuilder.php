@@ -254,7 +254,7 @@ trait HasPageBuilder
             $this->validateOnly(
                 "pageBuilderUploads.{$key}",
                 ["pageBuilderUploads.{$key}" => $this->pageBuilderUploadRules()],
-                $this->pageBuilderMessages(),
+                $this->pageBuilderUploadValidationMessages(),
             );
         } catch (ValidationException $e) {
             unset($this->pageBuilderUploads[$key]);
@@ -615,7 +615,29 @@ trait HasPageBuilder
      */
     protected function pageBuilderUploadRules(): array
     {
-        return ['file', 'image', 'max:10240'];
+        return ['file', 'image', 'max:'.$this->pageBuilderMaxUploadKilobytes()];
+    }
+
+    /**
+     * Largest accepted image file in kilobytes (`image.max_upload_kb`, default 10 MB). Also read by the gallery's client-side pre-check.
+     */
+    protected function pageBuilderMaxUploadKilobytes(): int
+    {
+        return max(1, (int) config('pagebuilder.image.max_upload_kb', 10240));
+    }
+
+    /**
+     * Messages used when a single uploaded file is validated: the package messages, overridden by the host's
+     * optional `pageBuilderUploadMessages()` (e.g. its own `mediaFileMessages('pageBuilderUploads.*')`).
+     * The hook is deliberately not declared here, so a host trait can define it without an `insteadof`.
+     *
+     * @return array<string, string>
+     */
+    protected function pageBuilderUploadValidationMessages(): array
+    {
+        $host = method_exists($this, 'pageBuilderUploadMessages') ? (array) $this->pageBuilderUploadMessages() : [];
+
+        return array_replace($this->pageBuilderMessages(), $host);
     }
 
     /**
@@ -737,6 +759,8 @@ trait HasPageBuilder
             'pageBuilderBlocks.*.data.caption.required' => __('Caption is missing.'),
             'pageBuilderBlocks.*.data.credit.required' => __('Photographer or source is missing.'),
             'pageBuilderUploads.*.uploaded' => __('The image could not be uploaded.'),
+            'pageBuilderUploads.*.image' => __('Only JPG, PNG and WebP images are allowed.'),
+            'pageBuilderUploads.*.max' => __('The image may be at most :max MB.', ['max' => (int) floor($this->pageBuilderMaxUploadKilobytes() / 1024)]),
         ];
     }
 

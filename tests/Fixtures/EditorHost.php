@@ -19,6 +19,9 @@ final class EditorHost extends Component
     /** @var list<string> */
     public static array $stored = [];
 
+    /** @var array<string, string> Host messages for per-file upload validation (see pageBuilderUploadMessages()). */
+    public static array $uploadMessages = [];
+
     /** @var array<string, mixed>|null */
     public ?array $initial = null;
 
@@ -41,6 +44,14 @@ final class EditorHost extends Component
         self::$stored[] = $file->getClientOriginalName();
 
         return ['media_id' => 2];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function pageBuilderUploadMessages(): array
+    {
+        return self::$uploadMessages;
     }
 
     public function validateAll(): void
