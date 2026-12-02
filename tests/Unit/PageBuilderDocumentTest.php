@@ -221,12 +221,12 @@ final class PageBuilderDocumentTest extends TestCase
 
     public function test_normalized_turns_h1_into_h2(): void
     {
-         = (new PageBuilderDocument(1, [
-            ->block(self::A, 'paragraph', ['html' => '<h1>Titel</h1><p>x</p>']),
+        $doc = (new PageBuilderDocument(1, [
+            $this->block(self::A, 'paragraph', ['html' => '<h1>Titel</h1><p>x</p>']),
         ]))->normalized();
 
-        ->assertStringContainsString('<h2>Titel</h2>', ->blocks[0]['data']['html']);
-        ->assertStringNotContainsString('<h1', ->blocks[0]['data']['html']);
+        $this->assertStringContainsString('<h2>Titel</h2>', $doc->blocks[0]['data']['html']);
+        $this->assertStringNotContainsString('<h1', $doc->blocks[0]['data']['html']);
     }
 
     /**
@@ -254,16 +254,17 @@ final class PageBuilderDocumentTest extends TestCase
     }
 
     /**
-     * @param  list<array<string, mixed>>       */
+     * @param  list<array<string, mixed>>  $blocks
+     */
     #[DataProvider('headingOutlines')]
-    public function test_skips_heading_level(array , bool ): void
+    public function test_skips_heading_level(array $blocks, bool $expected): void
     {
-         = [];
+        $withIds = [];
 
-        foreach ( as  => ) {
-            [] = ['id' => 'id-'.] + ;
+        foreach ($blocks as $i => $block) {
+            $withIds[] = ['id' => 'id-'.$i] + $block;
         }
 
-        ->assertSame(, (new PageBuilderDocument(1, ))->skipsHeadingLevel());
+        $this->assertSame($expected, (new PageBuilderDocument(1, $withIds))->skipsHeadingLevel());
     }
 }
