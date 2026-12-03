@@ -9,6 +9,7 @@ use Dandrum\PageBuilder\Blocks\GalleryBlock;
 use Dandrum\PageBuilder\Blocks\QuoteBlock;
 use Dandrum\PageBuilder\Contracts\ImageBearingBlock;
 use Dandrum\PageBuilder\Contracts\ImageMediaResolver;
+use Dandrum\PageBuilder\Contracts\ImagePreviewSrcset;
 use Dandrum\PageBuilder\Support\BlockRegistry;
 use Dandrum\PageBuilder\Support\PageBuilderDocument;
 use Illuminate\Database\Eloquent\Model;
@@ -832,7 +833,10 @@ trait HasPageBuilder
 
                 $previews[$slotId] = $media === null
                     ? null
-                    : ['url' => $resolver->previewUrl($media)] + $resolver->metadata($media);
+                    : [
+                        'url' => $resolver->previewUrl($media),
+                        'srcset' => $resolver instanceof ImagePreviewSrcset ? $resolver->previewSrcset($media) : null,
+                    ] + $resolver->metadata($media);
             }
         }
 

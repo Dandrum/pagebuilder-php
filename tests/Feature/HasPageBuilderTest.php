@@ -10,6 +10,7 @@ use Dandrum\PageBuilder\Tests\Fixtures\ArrayMediaResolver;
 use Dandrum\PageBuilder\Tests\Fixtures\EditorHost;
 use Dandrum\PageBuilder\Tests\TestCase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Blade;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -485,5 +486,74 @@ final class HasPageBuilderTest extends TestCase
         $this->assertNull($context['previews'][self::B]['url']);
         $this->assertNull($context['previews'][self::C]);
         $this->assertTrue($context['alignment']);
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $blocks
+     */
+    private function renderEditorHtml(array $blocks): string
+    {
+        $component = Livewire::test(EditorHost::class, ['initial' => ['blocks' => $blocks]]);
+
+        return Blade::render('<x-pagebuilder::editor :blocks="$blocks" :block-types="[]" :context="$context" />', [
+            'blocks' => $blocks,
+            'context' => $component->instance()->pageBuilderEditorContext(),
+        ]);
+    }
+
+    public function test_the_preview_renders_the_srcset_the_resolver_provides(): void
+    {
+        $this->useMediaSource();
+
+        $html = $this->renderEditorHtml([
+            ['id' => self::A, 'type' => 'image', 'data' => ['media_id' => 1]],
+        ]);
+
+        $this->assertStringContainsString('srcset="/m/1-640.jpg 640w, /m/1-960.jpg 960w"', $html);
+        $this->assertStringContainsString('sizes="auto, 100vw"', $html);
+        $this->assertStringContainsString('loading="lazy"', $html);
+    }
+
+    public function test_the_preview_has_no_srcset_when_the_resolver_returns_null(): void
+    {
+        $this->useMediaSource();
+        ArrayMediaResolver::$media[1]['srcset'] = null;
+
+        $html = $this->renderEditorHtml([
+            ['id' => self::A, 'type' => 'image', 'data' => ['media_id' => 1]],
+        ]);
+
+        $this->assertStringContainsString('src="/m/1.jpg"', $html);
+        $this->assertStringNotContainsString('srcset=', $html);
+    }
+
+    public function test_a_resolver_without_the_srcset_contract_still_works(): void
+    {
+        $this->useMediaSource();
+        $this->app->singleton(ImageMediaResolver::class, fn () => new class implements ImageMediaResolver
+        {
+            public function findMany(array $ids): array
+            {
+                return array_fill_keys(array_map('intval', $ids), ['url' => '/plain.jpg']);
+            }
+
+            public function previewUrl(mixed $media): ?string
+            {
+                return $media['url'];
+            }
+
+            public function metadata(mixed $media): array
+            {
+                return ['alt' => '', 'caption' => '', 'credit' => ''];
+            }
+        });
+
+        $component = Livewire::test(EditorHost::class, [
+            'initial' => ['blocks' => [['id' => self::A, 'type' => 'image', 'data' => ['media_id' => 1]]]],
+        ]);
+        $context = $component->instance()->pageBuilderEditorContext();
+
+        $this->assertSame('/plain.jpg', $context['previews'][self::A]['url']);
+        $this->assertNull($context['previews'][self::A]['srcset']);
     }
 }

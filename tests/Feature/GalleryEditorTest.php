@@ -372,6 +372,17 @@ final class GalleryEditorTest extends TestCase
         $this->assertStringContainsString("applyPageBuilderGalleryField('".self::G."', '".self::I2."', 'credit')", $html);
     }
 
+    public function test_a_gallery_item_preview_gets_the_resolver_srcset(): void
+    {
+        $this->useMediaSource();
+
+        $component = Livewire::test(EditorHost::class, $this->host());
+        $context = $component->instance()->pageBuilderEditorContext();
+
+        $this->assertSame('/m/1-640.jpg 640w, /m/1-960.jpg 960w', $context['previews'][self::I1]['srcset']);
+        $this->assertNull($context['previews'][self::I2]['srcset']);
+    }
+
     public function test_a_single_image_has_no_apply_to_all_button(): void
     {
         $this->useMediaSource();
