@@ -16,7 +16,7 @@ interface ImageMediaResolver
     public function findMany(array $ids): array;
 
     /**
-     * Thumbnail URL for the editor, or null while the media is still being processed.
+     * Preview URL for the editor (shown uncropped, so ideally a preview-sized ~640px variant), or null while the media is still being processed.
      */
     public function previewUrl(mixed $media): ?string;
 

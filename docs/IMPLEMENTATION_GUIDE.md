@@ -444,7 +444,7 @@ class MediaResolver implements ImageMediaResolver
         return $ids === [] ? [] : Media::query()->whereKey($ids)->with('variants')->get()->keyBy('id')->all();   // ONE query
     }
 
-    public function previewUrl(mixed $media): ?string      // thumbnail for the editor; null while still processing
+    public function previewUrl(mixed $media): ?string      // preview-sized (~640px), uncropped variant for the editor; null while still processing
     {
         return $media instanceof Media ? $media->thumbnailUrl() : null;
     }

@@ -138,7 +138,8 @@ Override `pageBuilderImageOptions()` on the component to change these per compon
 ## Media library integration (`image.source = media`)
 
 1. Implement `Contracts\ImageMediaResolver` (`findMany`, `previewUrl`, `metadata`) and set
-   `image.resolver`.
+   `image.resolver`. Optionally also implement `Contracts\ImagePreviewSrcset` (`previewSrcset()`, a
+   `w` srcset or null) so the editor preview is sharp on high-density screens.
 2. With `image.picker = true` the block's button dispatches the browser/Livewire event
    `pagebuilder-pick-image` with `{ blockId }`. The host shows its own picker and answers with
    `$this->dispatch('pagebuilder-image-picked', blockId: $id, mediaId: $mediaId)`. The trait ignores

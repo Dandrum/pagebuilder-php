@@ -89,7 +89,8 @@ explicit instead of automatic:
 ## Contracts
 
 `BlockType` (required), `ContentAwareBlock` (optional: `normalize`, `plainText`), `HtmlSanitizer`,
-`ImageMediaResolver` (`findMany`, `previewUrl`, `metadata`; bound from `pagebuilder.image.resolver`).
+`ImageMediaResolver` (`findMany`, `previewUrl`, `metadata`; bound from `pagebuilder.image.resolver`),
+optional `ImagePreviewSrcset` (`previewSrcset()`, a `w` srcset for the editor preview).
 `<x-pagebuilder::render>` resolves all `media_id`s of a document with one `findMany()` call.
 
 ## Adding a new block type

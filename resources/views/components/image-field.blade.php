@@ -43,7 +43,7 @@
     @elseif($source === 'media' && $hasMedia)
         <div class="pb-preview-frame">
             @if(is_array($preview) && filled($preview['url'] ?? null))
-                <img src="{{ $preview['url'] }}" alt="" class="pb-preview" />
+                <img src="{{ $preview['url'] }}"@if(filled($preview['srcset'] ?? null)) srcset="{{ $preview['srcset'] }}" sizes="auto, 100vw"@endif alt="" class="pb-preview" loading="lazy" decoding="async" />
             @elseif(is_array($preview))
                 <span class="pb-processing">{!! $imageIcon !!}{{ __('Processing…') }}</span>
             @else
