@@ -1,7 +1,7 @@
 # livewire-pagebuilder
 
 Laravel Livewire block-based content builder. Stores a block list (`paragraph`, `heading`,
-`image`, `image_text`, `quote`, `gallery`) as a single JSON document on any model column, so it can be plugged into
+`image`, `image_text`, `quote`, `gallery`, `ad_placeholder`) as a single JSON document on any model column, so it can be plugged into
 any Livewire component without forcing a base class.
 
 Requires Laravel 11-13 and Livewire 3-4 (PHP 8.2+). Drag & drop needs Livewire 4 (`wire:sort`);
@@ -231,6 +231,15 @@ vendor/bin/phpunit
 ```
 
 See `.claude/rules/` for architecture, Laravel conventions, and testing notes.
+
+## Ad space block
+
+`ad_placeholder` ("Werbefläche") marks where the host app may show an ad. `data` is `{"slot":"article"}` (an unknown
+slot becomes `article`); the block has no inputs, never outputs text (its render view is empty) and has no plain text.
+At most one per document: `PageBuilderDocument::normalized()` keeps the first and drops the rest, the editor refuses
+to insert or duplicate a second one, and `pageBuilderRules()` fails on `pageBuilderBlocks` with "There can be only
+one ad space per text.". It may be the first, last or only block. The host reads the position from the stored document.
+Apps that do not want it leave `AdPlaceholderBlock` out of `pagebuilder.blocks` or filter `pageBuilderBlockTypes()`.
 
 ## Quote block
 

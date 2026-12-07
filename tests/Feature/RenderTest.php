@@ -6,8 +6,8 @@ namespace Dandrum\PageBuilder\Tests\Feature;
 
 use Dandrum\PageBuilder\Contracts\ImageMediaResolver;
 use Dandrum\PageBuilder\Contracts\InternalHostResolver;
-use Dandrum\PageBuilder\Tests\Fixtures\ArrayHostResolver;
 use Dandrum\PageBuilder\Support\PageBuilderDocument;
+use Dandrum\PageBuilder\Tests\Fixtures\ArrayHostResolver;
 use Dandrum\PageBuilder\Tests\Fixtures\ArrayMediaResolver;
 use Dandrum\PageBuilder\Tests\Fixtures\EditorHost;
 use Dandrum\PageBuilder\Tests\TestCase;

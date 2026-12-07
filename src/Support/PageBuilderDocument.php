@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Dandrum\PageBuilder\Support;
 
+use Dandrum\PageBuilder\Blocks\AdPlaceholderBlock;
 use Dandrum\PageBuilder\Contracts\ContentAwareBlock;
 
 final class PageBuilderDocument
@@ -82,7 +83,33 @@ final class PageBuilderDocument
             $blocks[] = ['id' => $id, 'type' => $type, 'data' => $data];
         }
 
-        return new self($this->version, $blocks);
+        return new self($this->version, $this->keepFirstAdPlaceholder($blocks));
+    }
+
+    /**
+     * At most one ad placeholder per document: the first stays, later ones are dropped.
+     *
+     * @param  array<int, array{id: string, type: string, data: array<string, mixed>}>  $blocks
+     * @return array<int, array{id: string, type: string, data: array<string, mixed>}>
+     */
+    private function keepFirstAdPlaceholder(array $blocks): array
+    {
+        $found = false;
+        $kept = [];
+
+        foreach ($blocks as $block) {
+            if ($block['type'] === AdPlaceholderBlock::key()) {
+                if ($found) {
+                    continue;
+                }
+
+                $found = true;
+            }
+
+            $kept[] = $block;
+        }
+
+        return $kept;
     }
 
     /**
