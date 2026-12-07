@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Dandrum\PageBuilder\Concerns;
 
 use Closure;
+use Dandrum\PageBuilder\Blocks\AdPlaceholderBlock;
 use Dandrum\PageBuilder\Blocks\GalleryBlock;
 use Dandrum\PageBuilder\Blocks\QuoteBlock;
 use Dandrum\PageBuilder\Contracts\ImageBearingBlock;
@@ -109,6 +110,14 @@ trait HasPageBuilder
     {
         $blockType = $this->pageBuilderRegistry()->get($type);
 
+        if ($type === AdPlaceholderBlock::key() && $this->pageBuilderHasAdPlaceholder()) {
+            $this->addError('pageBuilderBlocks', __('There can be only one ad space per text.'));
+
+            return;
+        }
+
+        $this->resetErrorBag('pageBuilderBlocks');
+
         $newBlock = [
             'id' => (string) Str::uuid(),
             'type' => $type,
@@ -168,6 +177,17 @@ trait HasPageBuilder
         array_splice($this->pageBuilderBlocks, $position, 0, $block);
     }
 
+    private function pageBuilderHasAdPlaceholder(): bool
+    {
+        foreach ($this->pageBuilderBlocks as $block) {
+            if (is_array($block) && ($block['type'] ?? null) === AdPlaceholderBlock::key()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function duplicatePageBuilderBlock(string $blockId): void
     {
         $index = $this->findPageBuilderBlockIndex($blockId);
@@ -177,6 +197,15 @@ trait HasPageBuilder
         }
 
         $copy = $this->pageBuilderBlocks[$index];
+
+        if (($copy['type'] ?? null) === AdPlaceholderBlock::key()) {
+            $this->addError('pageBuilderBlocks', __('There can be only one ad space per text.'));
+
+            return;
+        }
+
+        $this->resetErrorBag('pageBuilderBlocks');
+
         $copy['id'] = (string) Str::uuid();
 
         // Gallery items are upload slots keyed by their id: the copy gets its own ids (and no pending uploads).
@@ -652,7 +681,19 @@ trait HasPageBuilder
         $registry = $this->pageBuilderRegistry();
 
         $rules = [
-            'pageBuilderBlocks' => ['array', 'max:'.(int) config('pagebuilder.max_blocks', 200)],
+            'pageBuilderBlocks' => [
+                'array',
+                'max:'.(int) config('pagebuilder.max_blocks', 200),
+                function (string $attribute, mixed $value, Closure $fail): void {
+                    $ads = is_array($value)
+                        ? count(array_filter($value, fn ($block) => is_array($block) && ($block['type'] ?? null) === AdPlaceholderBlock::key()))
+                        : 0;
+
+                    if ($ads > 1) {
+                        $fail(__('There can be only one ad space per text.'));
+                    }
+                },
+            ],
             'pageBuilderBlocks.*.id' => ['required', 'string', 'uuid', 'distinct'],
             'pageBuilderBlocks.*.type' => ['required', Rule::in(array_keys($registry->all()))],
             'pageBuilderBlocks.*.data' => ['array'],

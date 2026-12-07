@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Dandrum\PageBuilder\Blocks\AdPlaceholderBlock;
 use Dandrum\PageBuilder\Blocks\GalleryBlock;
 use Dandrum\PageBuilder\Blocks\HeadingBlock;
 use Dandrum\PageBuilder\Blocks\ImageBlock;
@@ -24,6 +25,7 @@ return [
         ImageTextBlock::class,
         QuoteBlock::class,
         GalleryBlock::class,
+        AdPlaceholderBlock::class,
     ],
 
     /*
