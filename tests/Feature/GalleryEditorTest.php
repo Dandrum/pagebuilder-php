@@ -249,7 +249,6 @@ final class GalleryEditorTest extends TestCase
             ],
         ]);
     }
-
     public function test_several_files_at_once_become_one_item_each_with_a_pending_upload(): void
     {
         $this->useMediaSource();
