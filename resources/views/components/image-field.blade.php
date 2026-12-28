@@ -118,12 +118,20 @@
     @elseif($pending !== null)
         <x-pagebuilder::image-meta :prefix="$prefix" :required="$required" :apply-all="$applyAll" :hints="in_array('alt', $required, true) ? [] : ['alt' => __('An alt text improves accessibility and search engines.')]" />
     @elseif($hasMedia)
+        @php
+            $metaKey = is_array($preview) ? ($preview['metaKey'] ?? null) : null;
+            $captionHint = __('Leave empty to use the caption from the library (shown in grey).');
+        @endphp
         <x-pagebuilder::image-meta
             :prefix="$prefix"
             :apply-all="$applyAll"
             :applyable="['caption']"
-            :readonly="['alt' => is_array($preview) ? ($preview['alt'] ?? '') : '', 'credit' => is_array($preview) ? ($preview['credit'] ?? '') : '']"
+            :required="$metaKey === null ? [] : array_values(array_intersect($required, ['alt', 'credit']))"
+            :paths="$metaKey === null ? [] : ['alt' => 'pageBuilderImageMeta.'.$metaKey.'.alt', 'credit' => 'pageBuilderImageMeta.'.$metaKey.'.credit']"
+            :readonly="$metaKey !== null ? [] : ['alt' => is_array($preview) ? ($preview['alt'] ?? '') : '', 'credit' => is_array($preview) ? ($preview['credit'] ?? '') : '']"
             :placeholders="['caption' => is_array($preview) ? ($preview['caption'] ?? '') : '']"
+            :hints="['caption' => $captionHint]"
+            :note="$metaKey === null ? null : __('Changes to alt text and photographer apply wherever this image is used.')"
         />
     @endif
 </div>

@@ -1,7 +1,7 @@
 @props(['block', 'index', 'context' => []])
 
 <div class="pb-block-body">
-    <div class="pb-quote-edit">
+    <div wire:key="pb-quote-{{ $index }}" class="pb-quote-edit">
         <textarea
             wire:model.blur="pageBuilderBlocks.{{ $index }}.data.text"
             rows="3"

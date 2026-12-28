@@ -53,6 +53,17 @@ trait HasPageBuilder
     /** @var array<string, array<int, TemporaryUploadedFile>> multi-file input of a gallery, keyed by block id; turned into items at once */
     public array $pageBuilderGalleryUploads = [];
 
+    /**
+     * Editable alt text and credit of library images, keyed `m{mediaId}` (not by position). Only filled for hosts
+     * implementing the image meta hooks, see pageBuilderImageMetaEditable().
+     *
+     * @var array<string, array{alt: string, credit: string}>
+     */
+    public array $pageBuilderImageMeta = [];
+
+    /** @var array<string, array{alt: string, credit: string}> the values as loaded, so only real changes are written */
+    public array $pageBuilderImageMetaOriginal = [];
+
     public function initializePageBuilder(): void
     {
         $raw = data_get($this->getPageBuilderModel(), $this->getPageBuilderStorageField());
@@ -81,6 +92,31 @@ trait HasPageBuilder
 
         $this->pageBuilderBlocks = $blocks;
         $this->pageBuilderUploads = [];
+        $this->pageBuilderImageMeta = [];
+        $this->pageBuilderImageMetaOriginal = [];
+    }
+
+    /**
+     * Livewire hook for client writes into the document. A late write of an input whose block or gallery item was
+     * removed or moved would leave a half-built entry behind, which fails validation and cannot be deleted.
+     */
+    public function updatedPageBuilderBlocks(): void
+    {
+        $blocks = array_filter(
+            $this->pageBuilderBlocks,
+            fn ($block) => is_array($block) && (isset($block['id']) || isset($block['type'])),
+        );
+
+        foreach ($blocks as $i => $block) {
+            if (($block['type'] ?? null) === GalleryBlock::key() && is_array($block['data']['items'] ?? null)) {
+                $blocks[$i]['data']['items'] = array_values(array_filter(
+                    $block['data']['items'],
+                    fn ($item) => is_array($item) && is_string($item['id'] ?? null) && $item['id'] !== '',
+                ));
+            }
+        }
+
+        $this->pageBuilderBlocks = array_values($blocks);
     }
 
     /**
@@ -352,6 +388,8 @@ trait HasPageBuilder
      */
     public function storePendingPageBuilderUploads(): void
     {
+        $this->storePageBuilderImageMeta();
+
         foreach ($this->pendingPageBuilderUploads() as $blockId => $file) {
             $slot = $this->pageBuilderImageSlot((string) $blockId);
 
@@ -372,6 +410,50 @@ trait HasPageBuilder
         }
 
         $this->pageBuilderUploads = [];
+    }
+
+    /**
+     * Writes changed alt texts and credits of library images used in the document through the host hook
+     * `updatePageBuilderImageMeta($mediaId, ['alt' => …, 'credit' => …])`. The permission is checked again here.
+     * Called by storePendingPageBuilderUploads().
+     */
+    public function storePageBuilderImageMeta(): void
+    {
+        foreach ((new PageBuilderDocument(1, $this->pageBuilderBlocks))->mediaIds() as $mediaId) {
+            $key = 'm'.$mediaId;
+            $meta = $this->pageBuilderImageMeta[$key] ?? null;
+
+            if (! is_array($meta) || ! $this->pageBuilderImageMetaEditable($mediaId)) {
+                continue;
+            }
+
+            $meta = [
+                'alt' => trim((string) ($meta['alt'] ?? '')),
+                'credit' => trim((string) ($meta['credit'] ?? '')),
+            ];
+
+            if ($meta === ($this->pageBuilderImageMetaOriginal[$key] ?? null)) {
+                continue;
+            }
+
+            $this->updatePageBuilderImageMeta($mediaId, $meta);
+        }
+
+        // Read again from the library on the next render.
+        $this->pageBuilderImageMeta = [];
+        $this->pageBuilderImageMetaOriginal = [];
+    }
+
+    /**
+     * Whether alt text and credit of this library image are editable in the editor. Needs both host hooks:
+     * `pageBuilderCanEditImageMeta($mediaId): bool` (authorization) and `updatePageBuilderImageMeta($mediaId, $meta)`.
+     * Like pageBuilderUploadMessages() they are not declared here, so a host trait needs no `insteadof`.
+     */
+    protected function pageBuilderImageMetaEditable(int|string $mediaId): bool
+    {
+        return method_exists($this, 'pageBuilderCanEditImageMeta')
+            && method_exists($this, 'updatePageBuilderImageMeta')
+            && (bool) $this->pageBuilderCanEditImageMeta($mediaId);
     }
 
     /**
@@ -762,6 +844,17 @@ trait HasPageBuilder
                 }
             } else {
                 $rules[$prefix.'media_id'] = array_merge(['required'], $this->pageBuilderMediaIdRules());
+
+                $data = data_get($this, rtrim($prefix, '.'));
+                $key = 'm'.(is_array($data) && is_scalar($data['media_id'] ?? null) ? $data['media_id'] : '');
+
+                if (isset($this->pageBuilderImageMeta[$key])) {
+                    foreach (['alt', 'credit'] as $field) {
+                        $rules["pageBuilderImageMeta.{$key}.{$field}"] = in_array($field, $required, true)
+                            ? ['required', 'string', 'max:'.$maxima[$field]]
+                            : ['nullable', 'string', 'max:'.$maxima[$field]];
+                    }
+                }
             }
 
             return $rules;
@@ -802,6 +895,8 @@ trait HasPageBuilder
             'pageBuilderBlocks.*.data.alt.required' => __('Alt text is missing.'),
             'pageBuilderBlocks.*.data.caption.required' => __('Caption is missing.'),
             'pageBuilderBlocks.*.data.credit.required' => __('Photographer or source is missing.'),
+            'pageBuilderImageMeta.*.alt.required' => __('Alt text is missing.'),
+            'pageBuilderImageMeta.*.credit.required' => __('Photographer or source is missing.'),
             'pageBuilderUploads.*.uploaded' => __('The image could not be uploaded.'),
             'pageBuilderUploads.*.image' => __('Only JPG, PNG and WebP images are allowed.'),
             'pageBuilderUploads.*.max' => __('The image may be at most :max MB.', ['max' => (int) floor($this->pageBuilderMaxUploadKilobytes() / 1024)]),
@@ -872,12 +967,26 @@ trait HasPageBuilder
 
                 $media = $found[$mediaId] ?? null;
 
-                $previews[$slotId] = $media === null
-                    ? null
-                    : [
-                        'url' => $resolver->previewUrl($media),
-                        'srcset' => $resolver instanceof ImagePreviewSrcset ? $resolver->previewSrcset($media) : null,
-                    ] + $resolver->metadata($media);
+                if ($media === null) {
+                    $previews[$slotId] = null;
+
+                    continue;
+                }
+
+                $metadata = $resolver->metadata($media);
+                $editable = $this->pageBuilderImageMetaEditable($mediaId);
+
+                if ($editable && ! isset($this->pageBuilderImageMeta['m'.$mediaId])) {
+                    $meta = ['alt' => (string) ($metadata['alt'] ?? ''), 'credit' => (string) ($metadata['credit'] ?? '')];
+                    $this->pageBuilderImageMeta['m'.$mediaId] = $meta;
+                    $this->pageBuilderImageMetaOriginal['m'.$mediaId] = $meta;
+                }
+
+                $previews[$slotId] = [
+                    'url' => $resolver->previewUrl($media),
+                    'srcset' => $resolver instanceof ImagePreviewSrcset ? $resolver->previewSrcset($media) : null,
+                    'metaKey' => $editable ? 'm'.$mediaId : null,
+                ] + $metadata;
             }
         }
 

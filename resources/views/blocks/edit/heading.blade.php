@@ -1,7 +1,7 @@
 @props(['block', 'index', 'context' => []])
 
 <div class="pb-block-body">
-    <div class="pb-row">
+    <div wire:key="pb-heading-options-{{ $index }}" class="pb-row">
         <select wire:model.live="pageBuilderBlocks.{{ $index }}.data.level" class="pb-select" aria-label="{{ __('Heading level') }}">
             <option value="2">H2</option>
             <option value="3">H3</option>
@@ -18,6 +18,7 @@
     </div>
 
     <input
+        wire:key="pb-heading-text-{{ $index }}"
         type="text"
         wire:model.blur="pageBuilderBlocks.{{ $index }}.data.text"
         placeholder="{{ __('Heading text') }}"

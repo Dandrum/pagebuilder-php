@@ -10,7 +10,7 @@
 @endphp
 
 <div class="pb-block-body pb-gallery-edit">
-    <label class="pb-switch">
+    <label wire:key="pb-gallery-slideshow-{{ $index }}" class="pb-switch">
         <input type="checkbox" wire:model.live="{{ $base }}slideshow" class="pb-switch-input" />
         <span class="pb-switch-label">{{ __('Show as slideshow') }}</span>
     </label>
