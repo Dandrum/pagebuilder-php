@@ -7,7 +7,7 @@
 
 <div class="pb-block-body">
     <div class="pb-block-options">
-        <fieldset class="pb-segmented">
+        <fieldset wire:key="pb-position-{{ $index }}" class="pb-segmented">
             <legend class="pb-visually-hidden">{{ __('Image position') }}</legend>
             @foreach(['left' => __('Image left'), 'right' => __('Image right')] as $value => $text)
                 <label class="pb-segmented-option">

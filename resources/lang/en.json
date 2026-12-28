@@ -94,5 +94,7 @@
     "transferred": "transferred",
     "Error": "Error",
     "Images :from–:to of :total are being uploaded … :progress %": "Images :from–:to of :total are being uploaded … :progress %",
-    "Please wait until all images are uploaded before saving.": "Please wait until all images are uploaded before saving."
+    "Please wait until all images are uploaded before saving.": "Please wait until all images are uploaded before saving.",
+    "Leave empty to use the caption from the library (shown in grey).": "Leave empty to use the caption from the library (shown in grey).",
+    "Changes to alt text and photographer apply wherever this image is used.": "Changes to alt text and photographer apply wherever this image is used."
 }

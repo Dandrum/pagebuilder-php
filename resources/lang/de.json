@@ -94,5 +94,7 @@
     "transferred": "übertragen",
     "Error": "Fehler",
     "Images :from–:to of :total are being uploaded … :progress %": "Bilder :from–:to von :total werden hochgeladen … :progress %",
-    "Please wait until all images are uploaded before saving.": "Bitte warten, bis alle Bilder hochgeladen sind, dann speichern."
+    "Please wait until all images are uploaded before saving.": "Bitte warten, bis alle Bilder hochgeladen sind, dann speichern.",
+    "Leave empty to use the caption from the library (shown in grey).": "Leer lassen, um die Bildunterschrift aus der Mediathek zu verwenden (grau angezeigt).",
+    "Changes to alt text and photographer apply wherever this image is used.": "Änderungen an Alternativtext und Fotograf gelten überall, wo dieses Bild verwendet wird."
 }

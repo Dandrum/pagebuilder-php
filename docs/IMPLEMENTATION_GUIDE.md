@@ -562,6 +562,21 @@ If images are scoped to a site and the model can move, re-run `pageBuilderMediaI
 
 ---
 
+### Editable alt text and credit of library images (optional)
+
+Without these hooks alt text and credit of a picked or stored library image are read-only. A host that defines **both** makes them
+editable for the images it allows (image, image + text and gallery items). The caption stays a per-usage override.
+
+```php
+public function pageBuilderCanEditImageMeta(int|string $mediaId): bool;                 // authorization, checked on render and on save
+public function updatePageBuilderImageMeta(int|string $mediaId, array $meta): void;    // $meta = ['alt' => …, 'credit' => …], trimmed
+```
+
+The values are held in `$pageBuilderImageMeta` (keyed `m{mediaId}`), validated by `pageBuilderRules()` (`upload_required` applies to
+`alt` / `credit`) and written by `storePendingPageBuilderUploads()`, only when changed. The host must therefore call that method on
+every save (after validation and authorization), and `pageBuilderEditorContext()` must be used to render the editor.
+
+
 ## 9. Rendering
 
 ```blade
